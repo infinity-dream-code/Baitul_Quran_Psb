@@ -102,16 +102,24 @@
                         </td>
                         <td class="border px-3 py-2 text-center">
                             @if($peserta->status_paid == 1)
-                                <span class="text-green-600 font-bold">✔</span>
+                                <span class="inline-flex items-center gap-1 text-green-600 font-semibold text-xs">
+                                    <span>✔</span> <span>Lunas</span>
+                                </span>
                             @else
-                                <span class="text-red-600 font-bold">✘</span>
+                                <span class="inline-flex items-center gap-1 text-red-600 font-semibold text-xs">
+                                    <span>✘</span> <span>Belum</span>
+                                </span>
                             @endif
                         </td>
                         <td class="border px-3 py-2 text-center">
                             @if($peserta->status_pembayaran_registrasi == 1)
-                                <span class="text-green-600 font-bold">✔</span>
+                                <span class="inline-flex items-center gap-1 text-green-600 font-semibold text-xs">
+                                    <span>✔</span> <span>Lunas</span>
+                                </span>
                             @else
-                                <span class="text-red-600 font-bold">✘</span>
+                                <span class="inline-flex items-center gap-1 text-red-600 font-semibold text-xs">
+                                    <span>✘</span> <span>Belum</span>
+                                </span>
                             @endif
                         </td>
                         <td class="border px-3 py-2">

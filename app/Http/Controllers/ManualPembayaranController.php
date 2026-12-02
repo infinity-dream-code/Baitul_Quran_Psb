@@ -261,14 +261,26 @@ class ManualPembayaranController extends Controller
             }
 
             $nama = $row['NamaTagihan'] ?? $row['nama_tagihan'] ?? $row['BILLNM'] ?? '-';
+            $hasAmount = isset($row['TotalTagihan']) || isset($row['BILLAM']) || isset($row['SisaTagihan'])
+                || isset($row['PAYMENTLEFT']) || isset($row['nominal']);
             $billAm = (int) ($row['TotalTagihan'] ?? $row['BILLAM'] ?? $row['nominal'] ?? 0);
             $billPaid = (int) ($row['TotalBayar'] ?? $row['BILLPAID'] ?? $row['terbayar'] ?? 0);
             $sisa = (int) ($row['SisaTagihan'] ?? $row['PAYMENTLEFT'] ?? $row['sisa'] ?? max(0, $billAm - $billPaid));
-            $status = (string) ($row['StatusBayar'] ?? $row['PAIDST'] ?? ($sisa <= 0 ? '1' : '0'));
-            $aa = $row['AA'] ?? $row['aa'] ?? $row['IdTagihan'] ?? $row['BILLCD'] ?? null;
+            $status = (string) ($row['StatusBayar'] ?? $row['PAIDST'] ?? '');
+            $aa = $row['AA'] ?? $row['aa'] ?? $row['IdTagihan'] ?? null;
+            $kode = $row['KodeTagihan'] ?? $row['BILLCD'] ?? '-';
             $bta = $row['TahunTagihan'] ?? $row['BTA'] ?? $row['tahun'] ?? null;
 
-            if ($status === '1' || $sisa <= 0) {
+            // Sudah lunas → skip
+            if ($status === '1') {
+                continue;
+            }
+            // Ada nominal dan sisa 0 → skip (lunas secara angka)
+            if ($hasAmount && $billAm > 0 && $sisa <= 0) {
+                continue;
+            }
+            // Status kosong + tanpa nominal sama sekali → skip baris sampah
+            if ($status === '' && !$hasAmount && $nama === '-') {
                 continue;
             }
 
@@ -276,17 +288,19 @@ class ManualPembayaranController extends Controller
                 continue;
             }
 
-            // Tanpa nominal dari CekTagihan lama: tetap tampilkan agar admin tahu ada tagihan
+            // WS lama: StatusBayar=0 tanpa BILLAM → tetap tampilkan tulisannya
+            $displaySisa = $sisa > 0 ? $sisa : ($billAm > 0 ? $billAm : 0);
+
             $items[] = [
                 'aa' => $aa,
                 'nama_tagihan' => $nama,
-                'kode_tagihan' => $row['KodeTagihan'] ?? $row['BILLCD'] ?? '-',
+                'kode_tagihan' => $kode,
                 'periode' => $row['PeriodeTagihan'] ?? $row['BILLAC'] ?? '-',
                 'tahun' => $bta ?? '-',
                 'total' => $billAm,
                 'terbayar' => $billPaid,
-                'sisa' => $sisa > 0 ? $sisa : $billAm,
-                'can_pay' => $aa !== null && ($sisa > 0 || $billAm > 0),
+                'sisa' => $displaySisa,
+                'can_pay' => $aa !== null && $aa !== '' && $displaySisa > 0,
             ];
         }
 

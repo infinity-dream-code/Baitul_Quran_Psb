@@ -192,7 +192,7 @@
                     (data.peserta.status_regis ? ' · Daful: Lunas' : ' · Daful: Belum');
             }
             if (!tagihanCache.length) {
-                tbody.innerHTML = '<tr><td colspan="8" class="border px-3 py-6 text-center text-gray-500">Tidak ada tagihan belum lunas</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" class="border px-3 py-6 text-center text-gray-500">Tidak ada tagihan belum lunas.<br><span class="text-xs">Pastikan WS sudah di-deploy (GetTagihanBelumLunas) dan CreateTagihan saat daftar berhasil.</span></td></tr>';
                 updateTotal();
                 return;
             }
