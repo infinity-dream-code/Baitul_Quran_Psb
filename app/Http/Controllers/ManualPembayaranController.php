@@ -82,16 +82,29 @@ class ManualPembayaranController extends Controller
         }
 
         try {
-            $items = $this->fetchUnpaidBills($no, $request->get('tahun'));
+            $fetched = $this->fetchUnpaidBills($no, $request->get('tahun'), true);
+            $items = $fetched['items'];
+            $debug = $fetched['debug'];
         } catch (\Throwable $e) {
             Log::error('manual-pembayaran.getTagihan.failed', [
                 'no_pendaftaran' => $no,
                 'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
             ]);
-            return response()->json(['message' => 'Gagal mengambil tagihan: ' . $e->getMessage()], 422);
+            return response()->json([
+                'message' => 'Gagal mengambil tagihan: ' . $e->getMessage(),
+                'debug' => ['exception' => $e->getMessage()],
+            ], 422);
         }
 
         $total = collect($items)->sum('sisa');
+
+        Log::info('manual-pembayaran.getTagihan.result', [
+            'no_pendaftaran' => $no,
+            'item_count' => count($items),
+            'total_sisa' => $total,
+            'debug' => $debug,
+        ]);
 
         return response()->json([
             'success' => true,
@@ -104,6 +117,7 @@ class ManualPembayaranController extends Controller
             ],
             'total_sisa' => $total,
             'data' => $items,
+            'debug' => $debug,
         ]);
     }
 
@@ -194,20 +208,44 @@ class ManualPembayaranController extends Controller
         ]);
     }
 
-    private function fetchUnpaidBills(string $noPendaftaran, $tahun = null): array
+    /**
+     * @return array{items: array, debug: array}|array
+     */
+    private function fetchUnpaidBills(string $noPendaftaran, $tahun = null, bool $withDebug = false)
     {
         $wsUrl = $this->wsUrl();
-        $token = JWT::encode([
+        $payloadJwt = [
             'nomor_pendaftaran' => $noPendaftaran,
             'tahun' => $tahun && $tahun !== 'all' ? $tahun : null,
-        ], $this->jwtKey(), 'HS256');
+        ];
+        $token = JWT::encode($payloadJwt, $this->jwtKey(), 'HS256');
+
+        $debug = [
+            'ws_url' => $wsUrl,
+            'no_pendaftaran' => $noPendaftaran,
+            'tahun' => $payloadJwt['tahun'],
+            'attempts' => [],
+            'method_used' => null,
+            'raw_row_count' => 0,
+            'raw_sample' => null,
+            'skipped' => [],
+            'kept' => 0,
+        ];
+
+        Log::info('manual-pembayaran.fetch.start', [
+            'ws_url' => $wsUrl,
+            'no_pendaftaran' => $noPendaftaran,
+            'tahun' => $payloadJwt['tahun'],
+        ]);
 
         // Prefer method detail (punya AA + nominal); fallback CekTagihan
         $methods = ['GetTagihanBelumLunas', 'CekTagihan'];
         $rows = null;
         $lastError = null;
+        $methodUsed = null;
 
         foreach ($methods as $method) {
+            $attempt = ['method' => $method];
             try {
                 $response = Http::timeout(15)
                     ->connectTimeout(6)
@@ -217,36 +255,78 @@ class ManualPembayaranController extends Controller
                         'method' => $method,
                     ]);
 
+                $body = $response->body();
                 $json = $response->json();
+                $attempt['http'] = $response->status();
+                $attempt['body_preview'] = mb_substr((string) $body, 0, 1500);
+
+                Log::info('manual-pembayaran.fetch.ws_response', [
+                    'method' => $method,
+                    'http' => $response->status(),
+                    'body' => mb_substr((string) $body, 0, 3000),
+                ]);
+
                 if (!$response->successful()) {
                     $lastError = 'HTTP ' . $response->status();
+                    $attempt['error'] = $lastError;
+                    $debug['attempts'][] = $attempt;
                     continue;
                 }
 
                 $status = (int) ($json['status'] ?? 0);
                 $msg = (string) ($json['message'] ?? '');
-                if ($status === 422 && str_contains(strtolower($msg), 'tidak valid')) {
+                $attempt['ws_status'] = $status;
+                $attempt['ws_message'] = $msg;
+                $attempt['data_type'] = gettype($json['data'] ?? null);
+                $attempt['data_count'] = is_array($json['data'] ?? null) ? count($json['data']) : null;
+
+                if ($status === 422 && (
+                    str_contains(strtolower($msg), 'tidak valid')
+                    || str_contains(strtolower($msg), 'metode')
+                )) {
                     $lastError = $msg;
+                    $attempt['error'] = $lastError;
+                    $debug['attempts'][] = $attempt;
                     continue;
                 }
                 if ($status !== 200) {
                     $lastError = $msg ?: 'Gagal ambil tagihan';
+                    $attempt['error'] = $lastError;
+                    $debug['attempts'][] = $attempt;
                     continue;
                 }
 
                 $rows = $json['data'] ?? [];
+                $methodUsed = $method;
+                $debug['attempts'][] = $attempt;
+                $debug['method_used'] = $method;
                 break;
             } catch (\Throwable $e) {
                 $lastError = $e->getMessage();
+                $attempt['error'] = $lastError;
+                $debug['attempts'][] = $attempt;
+                Log::warning('manual-pembayaran.fetch.ws_exception', [
+                    'method' => $method,
+                    'error' => $e->getMessage(),
+                ]);
             }
         }
 
         if ($rows === null) {
+            Log::error('manual-pembayaran.fetch.all_failed', [
+                'no_pendaftaran' => $noPendaftaran,
+                'last_error' => $lastError,
+                'attempts' => $debug['attempts'],
+            ]);
             throw new \RuntimeException($lastError ?: 'Gagal mengambil tagihan dari WS');
         }
 
         if (!is_array($rows)) {
-            return [];
+            Log::warning('manual-pembayaran.fetch.data_not_array', [
+                'type' => gettype($rows),
+                'value' => $rows,
+            ]);
+            return $withDebug ? ['items' => [], 'debug' => $debug] : [];
         }
 
         // Normalisasi nested list
@@ -254,9 +334,13 @@ class ManualPembayaranController extends Controller
             $rows = $rows[0];
         }
 
+        $debug['raw_row_count'] = count($rows);
+        $debug['raw_sample'] = $rows[0] ?? null;
+
         $items = [];
-        foreach ($rows as $row) {
+        foreach ($rows as $idx => $row) {
             if (!is_array($row)) {
+                $debug['skipped'][] = ['index' => $idx, 'reason' => 'not_array'];
                 continue;
             }
 
@@ -273,18 +357,22 @@ class ManualPembayaranController extends Controller
 
             // Sudah lunas → skip
             if ($status === '1') {
+                $debug['skipped'][] = ['index' => $idx, 'nama' => $nama, 'reason' => 'status_paid_1', 'row' => $row];
                 continue;
             }
             // Ada nominal dan sisa 0 → skip (lunas secara angka)
             if ($hasAmount && $billAm > 0 && $sisa <= 0) {
+                $debug['skipped'][] = ['index' => $idx, 'nama' => $nama, 'reason' => 'sisa_0_with_amount', 'row' => $row];
                 continue;
             }
             // Status kosong + tanpa nominal sama sekali → skip baris sampah
             if ($status === '' && !$hasAmount && $nama === '-') {
+                $debug['skipped'][] = ['index' => $idx, 'reason' => 'empty_row', 'row' => $row];
                 continue;
             }
 
             if ($tahun && $tahun !== 'all' && $bta && (string) $bta !== (string) $tahun) {
+                $debug['skipped'][] = ['index' => $idx, 'nama' => $nama, 'reason' => 'tahun_mismatch', 'bta' => $bta];
                 continue;
             }
 
@@ -304,7 +392,18 @@ class ManualPembayaranController extends Controller
             ];
         }
 
-        return $items;
+        $debug['kept'] = count($items);
+        $debug['method_used'] = $methodUsed;
+
+        Log::info('manual-pembayaran.fetch.parsed', [
+            'method_used' => $methodUsed,
+            'raw_row_count' => $debug['raw_row_count'],
+            'kept' => $debug['kept'],
+            'skipped_count' => count($debug['skipped']),
+            'raw_sample' => $debug['raw_sample'],
+        ]);
+
+        return $withDebug ? ['items' => $items, 'debug' => $debug] : $items;
     }
 
     private function syncLocalStatus(DataPeserta $peserta, array $tagihanRows, string $tanggalDmy): void

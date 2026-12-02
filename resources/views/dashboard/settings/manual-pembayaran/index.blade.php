@@ -192,7 +192,19 @@
                     (data.peserta.status_regis ? ' · Daful: Lunas' : ' · Daful: Belum');
             }
             if (!tagihanCache.length) {
-                tbody.innerHTML = '<tr><td colspan="8" class="border px-3 py-6 text-center text-gray-500">Tidak ada tagihan belum lunas.<br><span class="text-xs">Pastikan WS sudah di-deploy (GetTagihanBelumLunas) dan CreateTagihan saat daftar berhasil.</span></td></tr>';
+                const dbg = data.debug || {};
+                console.log('[ManualPembayaran] debug', dbg);
+                const attempts = (dbg.attempts || []).map(a =>
+                    `${a.method}: http=${a.http ?? '-'} ws=${a.ws_status ?? '-'} ${a.ws_message || a.error || ''} data=${a.data_count ?? '-'}`
+                ).join(' | ') || '-';
+                tbody.innerHTML = `<tr><td colspan="8" class="border px-3 py-6 text-center text-gray-500">
+                    Tidak ada tagihan belum lunas.<br>
+                    <span class="text-xs block mt-2 text-left max-w-3xl mx-auto font-mono bg-gray-50 border rounded p-2 text-gray-700 overflow-x-auto">
+                        method=${dbg.method_used || '-'} · raw=${dbg.raw_row_count ?? 0} · kept=${dbg.kept ?? 0}<br>
+                        ${attempts}<br>
+                        sample=${dbg.raw_sample ? JSON.stringify(dbg.raw_sample) : 'null'}
+                    </span>
+                </td></tr>`;
                 updateTotal();
                 return;
             }
