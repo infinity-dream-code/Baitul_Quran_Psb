@@ -245,8 +245,9 @@ function createTagihan(): void
             $newDetailTagihan->bindParam(":BILLCD", $billCD);
             $newDetailTagihan->execute();
 
-            $updateTagihan = $pdo->prepare("UPDATE scctbill SET BILLAM = BILLAM + :BILLAM WHERE AA = :id");
+            $updateTagihan = $pdo->prepare("UPDATE scctbill SET BILLAM = BILLAM + :BILLAM, PAYMENTLEFT = BILLAM + :BILLAM2 - COALESCE(BILLPAID, 0) WHERE AA = :id");
             $updateTagihan->bindParam(":BILLAM", $detail['nominal']);
+            $updateTagihan->bindParam(":BILLAM2", $detail['nominal']);
             $updateTagihan->bindParam(":id", $tagihan_id);
             $updateTagihan->execute();
         }
@@ -434,8 +435,9 @@ function createTagihanBulk(): void
                 $newDetailTagihan->bindParam(":BILLCD", $billCD);
                 $newDetailTagihan->execute();
 
-                $updateTagihan = $pdo->prepare("UPDATE scctbill SET BILLAM = BILLAM + :BILLAM WHERE AA = :id");
+                $updateTagihan = $pdo->prepare("UPDATE scctbill SET BILLAM = BILLAM + :BILLAM, PAYMENTLEFT = BILLAM + :BILLAM2 - COALESCE(BILLPAID, 0) WHERE AA = :id");
                 $updateTagihan->bindParam(":BILLAM", $detail['nominal']);
+                $updateTagihan->bindParam(":BILLAM2", $detail['nominal']);
                 $updateTagihan->bindParam(":id", $tagihan_id);
                 $updateTagihan->execute();
             }
@@ -519,7 +521,7 @@ function cekTagihan(): void
                    scctbill.BILLCD as KodeTagihan,
                    scctbill.BILLAM as TotalTagihan,
                    COALESCE(scctbill.BILLPAID, 0) as TotalBayar,
-                   COALESCE(scctbill.PAYMENTLEFT, scctbill.BILLAM - COALESCE(scctbill.BILLPAID, 0)) as SisaTagihan,
+                   GREATEST(scctbill.BILLAM - COALESCE(scctbill.BILLPAID, 0), 0) as SisaTagihan,
                    scctbill.PAIDST as StatusBayar,
                    scctbill.PAIDDT as TanggalBayar
             from scctbill where CUSTID = :custid ORDER BY FUrutan ASC
@@ -725,10 +727,7 @@ function getTagihanBelumLunas(): void
                 scctbill.BILLCD AS KodeTagihan,
                 scctbill.BILLAM AS TotalTagihan,
                 COALESCE(scctbill.BILLPAID, 0) AS TotalBayar,
-                COALESCE(
-                    scctbill.PAYMENTLEFT,
-                    scctbill.BILLAM - COALESCE(scctbill.BILLPAID, 0)
-                ) AS SisaTagihan,
+                GREATEST(scctbill.BILLAM - COALESCE(scctbill.BILLPAID, 0), 0) AS SisaTagihan,
                 scctbill.PAIDST AS StatusBayar,
                 scctbill.PAIDDT AS TanggalBayar
             FROM scctbill
@@ -872,12 +871,8 @@ function manualBayar(): void
 
             $billAm = (int) $bill['BILLAM'];
             $billPaid = (int) ($bill['BILLPAID'] ?? 0);
-            $sisa = isset($bill['PAYMENTLEFT'])
-                ? (int) $bill['PAYMENTLEFT']
-                : max(0, $billAm - $billPaid);
-            if ($sisa < 0) {
-                $sisa = 0;
-            }
+            // Jangan pakai PAYMENTLEFT mentah (sering 0 di insert lama)
+            $sisa = max(0, $billAm - $billPaid);
 
             if ($nominal > $sisa) {
                 $pdo->rollBack();

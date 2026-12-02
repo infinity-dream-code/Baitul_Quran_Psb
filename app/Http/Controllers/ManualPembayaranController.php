@@ -349,7 +349,11 @@ class ManualPembayaranController extends Controller
                 || isset($row['PAYMENTLEFT']) || isset($row['nominal']);
             $billAm = (int) ($row['TotalTagihan'] ?? $row['BILLAM'] ?? $row['nominal'] ?? 0);
             $billPaid = (int) ($row['TotalBayar'] ?? $row['BILLPAID'] ?? $row['terbayar'] ?? 0);
-            $sisa = (int) ($row['SisaTagihan'] ?? $row['PAYMENTLEFT'] ?? $row['sisa'] ?? max(0, $billAm - $billPaid));
+            // Jangan percaya PAYMENTLEFT mentah: di DB sering 0 meski belum bayar.
+            // Sisa yang benar = BILLAM - BILLPAID.
+            $sisaHitung = max(0, $billAm - $billPaid);
+            $sisaWs = isset($row['SisaTagihan']) ? (int) $row['SisaTagihan'] : (isset($row['PAYMENTLEFT']) ? (int) $row['PAYMENTLEFT'] : null);
+            $sisa = $sisaHitung > 0 ? $sisaHitung : (int) ($sisaWs ?? 0);
             $status = (string) ($row['StatusBayar'] ?? $row['PAIDST'] ?? '');
             $aa = $row['AA'] ?? $row['aa'] ?? $row['IdTagihan'] ?? null;
             $kode = $row['KodeTagihan'] ?? $row['BILLCD'] ?? '-';
@@ -360,9 +364,9 @@ class ManualPembayaranController extends Controller
                 $debug['skipped'][] = ['index' => $idx, 'nama' => $nama, 'reason' => 'status_paid_1', 'row' => $row];
                 continue;
             }
-            // Ada nominal dan sisa 0 → skip (lunas secara angka)
-            if ($hasAmount && $billAm > 0 && $sisa <= 0) {
-                $debug['skipped'][] = ['index' => $idx, 'nama' => $nama, 'reason' => 'sisa_0_with_amount', 'row' => $row];
+            // Lunas secara angka (sudah dibayar penuh)
+            if ($billAm > 0 && $billPaid >= $billAm) {
+                $debug['skipped'][] = ['index' => $idx, 'nama' => $nama, 'reason' => 'fully_paid_by_amount', 'row' => $row];
                 continue;
             }
             // Status kosong + tanpa nominal sama sekali → skip baris sampah
@@ -376,8 +380,8 @@ class ManualPembayaranController extends Controller
                 continue;
             }
 
-            // WS lama: StatusBayar=0 tanpa BILLAM → tetap tampilkan tulisannya
-            $displaySisa = $sisa > 0 ? $sisa : ($billAm > 0 ? $billAm : 0);
+            // Jika belum lunas (PAIDST=0) tapi PAYMENTLEFT di DB = 0 → pakai BILLAM - BILLPAID
+            $displaySisa = $sisa > 0 ? $sisa : ($billAm > 0 ? max(0, $billAm - $billPaid) : 0);
 
             $items[] = [
                 'aa' => $aa,
