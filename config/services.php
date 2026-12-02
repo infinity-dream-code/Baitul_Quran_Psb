@@ -34,6 +34,7 @@ return [
     // Web service tagihan/pembayaran PSB. Isi PSB_WS_URL di .env (URL lengkap + http://).
     'psb' => [
         'ws_url' => env('PSB_WS_URL'),
+        'jwt_key' => env('PSB_JWT_KEY', '53c2f9aace5478a11815c65fcdb1a3dc29b60c3e102489384e3c1701f4355fa4'),
     ],
 
 ];

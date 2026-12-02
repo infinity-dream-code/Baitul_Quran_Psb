@@ -217,6 +217,7 @@
         <a href="{{ url('/PmbMstPendaftarans/setting-gelombang') }}" class="block px-12 py-2 text-sm hover:bg-green-800 transition-colors" data-menu="psb">Tahap PMB</a>
         <a href="{{ url('/PmbMstPendaftarans/setting-harga') }}" class="block px-12 py-2 text-sm hover:bg-green-800 transition-colors" data-menu="psb">Master Harga</a>
         <a href="{{ url('/PmbMstPendaftarans/setting-pendaftaran') }}" class="block px-12 py-2 text-sm hover:bg-green-800 transition-colors" data-menu="psb">On/Off Pendaftaran</a>
+        <a href="{{ url('/PmbMstPendaftarans/setting-manual-pembayaran') }}" class="block px-12 py-2 text-sm hover:bg-green-800 transition-colors" data-menu="psb">Manual Pembayaran</a>
         <a href="{{ url('/PmbMstPendaftarans/setting-slider') }}" class="block px-12 py-2 text-sm hover:bg-green-800 transition-colors" data-menu="psb">Image Slider</a>
         <a href="{{ url('/PmbMstPendaftarans/setting-informasi') }}" class="block px-12 py-2 text-sm hover:bg-green-800 transition-colors" data-menu="psb">Informasi</a>
         <a href="{{ url('/PmbMstPendaftarans/setting-brosur') }}" class="block px-12 py-2 text-sm hover:bg-green-800 transition-colors" data-menu="psb">Brosur</a>

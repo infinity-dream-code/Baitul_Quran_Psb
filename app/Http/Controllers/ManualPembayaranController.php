@@ -1,0 +1,340 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\DataPeserta;
+use App\Models\MasterGelombang;
+use Firebase\JWT\JWT;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
+
+class ManualPembayaranController extends Controller
+{
+    private function jwtKey(): string
+    {
+        return config('services.psb.jwt_key', '53c2f9aace5478a11815c65fcdb1a3dc29b60c3e102489384e3c1701f4355fa4');
+    }
+
+    private function wsUrl(): ?string
+    {
+        return config('services.psb.ws_url');
+    }
+
+    public function index()
+    {
+        $tahunList = MasterGelombang::query()
+            ->whereNotNull('tahun')
+            ->distinct()
+            ->orderByDesc('tahun')
+            ->pluck('tahun');
+
+        return view('dashboard.settings.manual-pembayaran.index', compact('tahunList'));
+    }
+
+    /** Select2 / autocomplete: cari peserta by no pendaftaran / nama */
+    public function searchPeserta(Request $request)
+    {
+        $q = trim((string) $request->get('q', ''));
+        if ($q === '') {
+            return response()->json(['results' => []]);
+        }
+
+        $rows = DataPeserta::query()
+            ->where(function ($w) use ($q) {
+                $w->where('no_pendaftaran', 'like', "%{$q}%")
+                    ->orWhere('nama_peserta', 'like', "%{$q}%");
+            })
+            ->orderBy('nama_peserta')
+            ->limit(30)
+            ->get(['id', 'no_pendaftaran', 'nama_peserta', 'fakultas', 'prodi', 'status_paid', 'status_pembayaran_registrasi']);
+
+        return response()->json([
+            'results' => $rows->map(fn ($p) => [
+                'id' => $p->no_pendaftaran,
+                'text' => trim($p->no_pendaftaran . ' — ' . $p->nama_peserta),
+                'no_pendaftaran' => $p->no_pendaftaran,
+                'nama' => $p->nama_peserta,
+                'unit' => trim(($p->fakultas ?? '') . ' ' . ($p->prodi ?? '')),
+                'status_paid' => (int) $p->status_paid,
+                'status_regis' => (int) $p->status_pembayaran_registrasi,
+            ]),
+        ]);
+    }
+
+    /** Ambil tagihan belum lunas via WS (CekTagihan / GetTagihanBelumLunas) */
+    public function getTagihan(Request $request)
+    {
+        $no = trim((string) $request->get('no_pendaftaran', ''));
+        if ($no === '') {
+            return response()->json(['message' => 'Pilih peserta terlebih dahulu'], 422);
+        }
+
+        $peserta = DataPeserta::where('no_pendaftaran', $no)->first();
+        if (!$peserta) {
+            return response()->json(['message' => 'Peserta tidak ditemukan di data PMB'], 404);
+        }
+
+        $wsUrl = $this->wsUrl();
+        if (!$wsUrl) {
+            return response()->json(['message' => 'PSB_WS_URL belum dikonfigurasi'], 500);
+        }
+
+        try {
+            $items = $this->fetchUnpaidBills($no, $request->get('tahun'));
+        } catch (\Throwable $e) {
+            Log::error('manual-pembayaran.getTagihan.failed', [
+                'no_pendaftaran' => $no,
+                'error' => $e->getMessage(),
+            ]);
+            return response()->json(['message' => 'Gagal mengambil tagihan: ' . $e->getMessage()], 422);
+        }
+
+        $total = collect($items)->sum('sisa');
+
+        return response()->json([
+            'success' => true,
+            'peserta' => [
+                'no_pendaftaran' => $peserta->no_pendaftaran,
+                'nama' => $peserta->nama_peserta,
+                'unit' => trim(($peserta->fakultas ?? '') . ' / ' . ($peserta->prodi ?? '')),
+                'status_paid' => (int) $peserta->status_paid,
+                'status_regis' => (int) $peserta->status_pembayaran_registrasi,
+            ],
+            'total_sisa' => $total,
+            'data' => $items,
+        ]);
+    }
+
+    /** Bayar manual (WS ManualBayar) lalu sync status lokal */
+    public function store(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'no_pendaftaran' => ['required', 'string'],
+            'tanggal' => ['required', 'date_format:d-m-Y'],
+            'bank' => ['required', 'in:1140000,1140001,1140003'],
+            'tagihan' => ['required', 'array', 'min:1'],
+            'tagihan.*.aa' => ['required'],
+            'tagihan.*.nominal' => ['required', 'integer', 'min:1'],
+            'tagihan.*.nama_tagihan' => ['nullable', 'string'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => $validator->errors()->first() ?: 'Periksa form pembayaran',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $no = $request->input('no_pendaftaran');
+        $peserta = DataPeserta::where('no_pendaftaran', $no)->first();
+        if (!$peserta) {
+            return response()->json(['message' => 'Peserta tidak ditemukan'], 404);
+        }
+
+        $wsUrl = $this->wsUrl();
+        if (!$wsUrl) {
+            return response()->json(['message' => 'PSB_WS_URL belum dikonfigurasi'], 500);
+        }
+
+        $payload = [
+            'nomor_pendaftaran' => $no,
+            'tanggal' => $request->input('tanggal'),
+            'bank' => $request->input('bank'),
+            'tagihan' => array_values(array_map(function ($row) {
+                return [
+                    'aa' => $row['aa'],
+                    'nominal' => (int) $row['nominal'],
+                    'nama_tagihan' => $row['nama_tagihan'] ?? null,
+                    'kode_tagihan' => $row['kode_tagihan'] ?? null,
+                ];
+            }, $request->input('tagihan'))),
+            'user' => optional(auth()->user())->username ?? optional(auth()->user())->name ?? 'admin-pmb',
+        ];
+
+        $token = JWT::encode($payload, $this->jwtKey(), 'HS256');
+
+        Log::info('manual-pembayaran.store.start', [
+            'no_pendaftaran' => $no,
+            'bank' => $payload['bank'],
+            'count' => count($payload['tagihan']),
+        ]);
+
+        try {
+            $response = Http::timeout(30)
+                ->connectTimeout(8)
+                ->withHeaders(['Content-Type' => 'application/json'])
+                ->post($wsUrl, [
+                    'token' => $token,
+                    'method' => 'ManualBayar',
+                ]);
+        } catch (\Throwable $e) {
+            Log::error('manual-pembayaran.store.ws_unreachable', ['error' => $e->getMessage()]);
+            return response()->json(['message' => 'WS tidak dapat diakses: ' . $e->getMessage()], 500);
+        }
+
+        $result = $response->json();
+        if (!$response->successful() || (int) ($result['status'] ?? 0) !== 200) {
+            $msg = $result['message'] ?? ('Pembayaran gagal (HTTP ' . $response->status() . ')');
+            Log::warning('manual-pembayaran.store.ws_rejected', [
+                'body' => $response->body(),
+            ]);
+            return response()->json(['message' => $msg], 422);
+        }
+
+        $this->syncLocalStatus($peserta, $payload['tagihan'], $request->input('tanggal'));
+
+        $totalBayar = collect($payload['tagihan'])->sum('nominal');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Tagihan berhasil dibayar. Total: Rp ' . number_format($totalBayar, 0, ',', '.'),
+            'data' => $result['data'] ?? null,
+        ]);
+    }
+
+    private function fetchUnpaidBills(string $noPendaftaran, $tahun = null): array
+    {
+        $wsUrl = $this->wsUrl();
+        $token = JWT::encode([
+            'nomor_pendaftaran' => $noPendaftaran,
+            'tahun' => $tahun && $tahun !== 'all' ? $tahun : null,
+        ], $this->jwtKey(), 'HS256');
+
+        // Prefer method detail (punya AA + nominal); fallback CekTagihan
+        $methods = ['GetTagihanBelumLunas', 'CekTagihan'];
+        $rows = null;
+        $lastError = null;
+
+        foreach ($methods as $method) {
+            try {
+                $response = Http::timeout(15)
+                    ->connectTimeout(6)
+                    ->withHeaders(['Content-Type' => 'application/json'])
+                    ->post($wsUrl, [
+                        'token' => $token,
+                        'method' => $method,
+                    ]);
+
+                $json = $response->json();
+                if (!$response->successful()) {
+                    $lastError = 'HTTP ' . $response->status();
+                    continue;
+                }
+
+                $status = (int) ($json['status'] ?? 0);
+                $msg = (string) ($json['message'] ?? '');
+                if ($status === 422 && str_contains(strtolower($msg), 'tidak valid')) {
+                    $lastError = $msg;
+                    continue;
+                }
+                if ($status !== 200) {
+                    $lastError = $msg ?: 'Gagal ambil tagihan';
+                    continue;
+                }
+
+                $rows = $json['data'] ?? [];
+                break;
+            } catch (\Throwable $e) {
+                $lastError = $e->getMessage();
+            }
+        }
+
+        if ($rows === null) {
+            throw new \RuntimeException($lastError ?: 'Gagal mengambil tagihan dari WS');
+        }
+
+        if (!is_array($rows)) {
+            return [];
+        }
+
+        // Normalisasi nested list
+        if (isset($rows[0]) && is_array($rows[0]) && isset($rows[0][0])) {
+            $rows = $rows[0];
+        }
+
+        $items = [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+
+            $nama = $row['NamaTagihan'] ?? $row['nama_tagihan'] ?? $row['BILLNM'] ?? '-';
+            $billAm = (int) ($row['TotalTagihan'] ?? $row['BILLAM'] ?? $row['nominal'] ?? 0);
+            $billPaid = (int) ($row['TotalBayar'] ?? $row['BILLPAID'] ?? $row['terbayar'] ?? 0);
+            $sisa = (int) ($row['SisaTagihan'] ?? $row['PAYMENTLEFT'] ?? $row['sisa'] ?? max(0, $billAm - $billPaid));
+            $status = (string) ($row['StatusBayar'] ?? $row['PAIDST'] ?? ($sisa <= 0 ? '1' : '0'));
+            $aa = $row['AA'] ?? $row['aa'] ?? $row['IdTagihan'] ?? $row['BILLCD'] ?? null;
+            $bta = $row['TahunTagihan'] ?? $row['BTA'] ?? $row['tahun'] ?? null;
+
+            if ($status === '1' || $sisa <= 0) {
+                continue;
+            }
+
+            if ($tahun && $tahun !== 'all' && $bta && (string) $bta !== (string) $tahun) {
+                continue;
+            }
+
+            // Tanpa nominal dari CekTagihan lama: tetap tampilkan agar admin tahu ada tagihan
+            $items[] = [
+                'aa' => $aa,
+                'nama_tagihan' => $nama,
+                'kode_tagihan' => $row['KodeTagihan'] ?? $row['BILLCD'] ?? '-',
+                'periode' => $row['PeriodeTagihan'] ?? $row['BILLAC'] ?? '-',
+                'tahun' => $bta ?? '-',
+                'total' => $billAm,
+                'terbayar' => $billPaid,
+                'sisa' => $sisa > 0 ? $sisa : $billAm,
+                'can_pay' => $aa !== null && ($sisa > 0 || $billAm > 0),
+            ];
+        }
+
+        return $items;
+    }
+
+    private function syncLocalStatus(DataPeserta $peserta, array $tagihanRows, string $tanggalDmy): void
+    {
+        $tgl = \Carbon\Carbon::createFromFormat('d-m-Y', $tanggalDmy)->startOfDay();
+        $names = collect($tagihanRows)
+            ->pluck('nama_tagihan')
+            ->filter()
+            ->map(fn ($n) => strtoupper((string) $n));
+
+        $update = [];
+
+        $isDaftar = $names->contains(fn ($n) => str_contains($n, 'PENDAFTARAN') && !str_contains($n, 'ULANG'));
+        $isDaful = $names->contains(fn ($n) => str_contains($n, 'ULANG') || str_contains($n, 'DAFUL') || str_contains($n, 'REGISTRASI'));
+
+        // Jika nama tidak ikut terkirim, cek ulang via WS setelah bayar
+        if (!$isDaftar && !$isDaful) {
+            try {
+                $paidCheck = $this->fetchUnpaidBills($peserta->no_pendaftaran);
+                // jika tidak ada TAGIHAN_PENDAFTARAN tersisa → anggap daftar lunas
+                $hasDaftar = collect($paidCheck)->contains(fn ($i) => str_contains(strtoupper($i['nama_tagihan']), 'PENDAFTARAN') && !str_contains(strtoupper($i['nama_tagihan']), 'ULANG'));
+                $hasDaful = collect($paidCheck)->contains(fn ($i) => str_contains(strtoupper($i['nama_tagihan']), 'ULANG'));
+                if (!$hasDaftar) {
+                    $isDaftar = true;
+                }
+                if (!$hasDaful && (int) $peserta->status_pembayaran_registrasi !== 1) {
+                    // jangan set daful lunas hanya karena kosong — hanya jika sebelumnya ada di request
+                }
+            } catch (\Throwable $e) {
+                // ignore
+            }
+        }
+
+        if ($isDaftar) {
+            $update['status_paid'] = 1;
+            $update['tgl_bayar_daftar'] = $tgl;
+        }
+        if ($isDaful) {
+            $update['status_pembayaran_registrasi'] = 1;
+            $update['tgl_bayar_regis'] = $tgl;
+        }
+
+        if (!empty($update)) {
+            $peserta->update($update);
+        }
+    }
+}

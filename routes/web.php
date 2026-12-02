@@ -27,6 +27,7 @@ use App\Http\Controllers\MasterAkademikController;
 use App\Http\Controllers\ImagesliderController;
 use App\Http\Controllers\InformasiController;
 use App\Http\Controllers\BrosurController;
+use App\Http\Controllers\ManualPembayaranController;
 
 /*
 |--------------------------------------------------------------------------
@@ -404,6 +405,10 @@ Route::post('/PmbMstPendaftarans/update_jadwal_ujian', [UjianController::class, 
 Route::get('PmbMstPendaftarans/setting-harga', [MasterHargaController::class, 'index']);
     Route::get('PmbMstPendaftarans/setting_harga', [MasterHargaController::class, 'index']);
 Route::get('PmbMstPendaftarans/setting-pendaftaran', [MasterBiayaPendaftaranController::class, 'index2']);
+    Route::get('PmbMstPendaftarans/setting-manual-pembayaran', [ManualPembayaranController::class, 'index']);
+    Route::get('PmbMstPendaftarans/manual-pembayaran/search', [ManualPembayaranController::class, 'searchPeserta']);
+    Route::get('PmbMstPendaftarans/manual-pembayaran/tagihan', [ManualPembayaranController::class, 'getTagihan']);
+    Route::post('PmbMstPendaftarans/manual-pembayaran/bayar', [ManualPembayaranController::class, 'store']);
 Route::resource('PmbMstPendaftarans/setting-slider',ImagesliderController::class);
 Route::resource('PmbMstPendaftarans/setting-informasi', InformasiController::class)
     ->names('informasi');
