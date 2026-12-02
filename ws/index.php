@@ -729,7 +729,8 @@ function getTagihanBelumLunas(): void
                 COALESCE(scctbill.BILLPAID, 0) AS TotalBayar,
                 GREATEST(scctbill.BILLAM - COALESCE(scctbill.BILLPAID, 0), 0) AS SisaTagihan,
                 scctbill.PAIDST AS StatusBayar,
-                scctbill.PAIDDT AS TanggalBayar
+                scctbill.PAIDDT AS TanggalBayar,
+                COALESCE(scctbill.isINSTALLABLE, 0) AS BisaCicil
             FROM scctbill
             WHERE scctbill.CUSTID = :custid
               AND scctbill.PAIDST = 0

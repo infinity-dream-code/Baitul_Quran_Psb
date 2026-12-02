@@ -383,6 +383,8 @@ class ManualPembayaranController extends Controller
             // Jika belum lunas (PAIDST=0) tapi PAYMENTLEFT di DB = 0 → pakai BILLAM - BILLPAID
             $displaySisa = $sisa > 0 ? $sisa : ($billAm > 0 ? max(0, $billAm - $billPaid) : 0);
 
+            $canCicil = $this->resolveCanCicil($nama, $row);
+
             $items[] = [
                 'aa' => $aa,
                 'nama_tagihan' => $nama,
@@ -392,6 +394,7 @@ class ManualPembayaranController extends Controller
                 'total' => $billAm,
                 'terbayar' => $billPaid,
                 'sisa' => $displaySisa,
+                'can_cicil' => $canCicil,
                 'can_pay' => $aa !== null && $aa !== '' && $displaySisa > 0,
             ];
         }
@@ -408,6 +411,26 @@ class ManualPembayaranController extends Controller
         ]);
 
         return $withDebug ? ['items' => $items, 'debug' => $debug] : $items;
+    }
+
+    /**
+     * Boleh cicil? Sama konsep SIKEU: scctbill.isINSTALLABLE / mst_tagihan.isINSTALLMENT.
+     * Tagihan PMB (PENDAFTARAN / PENDAFTARAN_ULANG) default tidak boleh dicicil.
+     */
+    private function resolveCanCicil(string $namaTagihan, array $row): bool
+    {
+        $flag = $row['BisaCicil'] ?? $row['isINSTALLABLE'] ?? $row['can_cicil'] ?? null;
+        if ($flag !== null && $flag !== '') {
+            return (int) $flag === 1;
+        }
+
+        $upper = strtoupper(trim($namaTagihan));
+        // Tagihan proses PMB: harus lunas
+        if (str_contains($upper, 'PENDAFTARAN') || str_contains($upper, 'DAFUL') || str_contains($upper, 'REGISTRASI')) {
+            return false;
+        }
+
+        return false;
     }
 
     private function syncLocalStatus(DataPeserta $peserta, array $tagihanRows, string $tanggalDmy): void
