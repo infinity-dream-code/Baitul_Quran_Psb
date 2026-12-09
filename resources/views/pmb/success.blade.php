@@ -91,17 +91,25 @@
                 <h3 class="text-lg font-semibold mb-2">Petunjuk Pembayaran</h3>
                 <p class="text-gray-700 mb-2">Pembayaran dilakukan dengan 2 cara :</p>
                 <ol class="list-decimal ml-6 text-gray-700 space-y-2">
+    @php
+        $biayaDaftar = (int) ($peserta->masterHarga->harga_final ?? 0);
+        $biayaAdminVa = 2000;
+        $totalBayarVa = $biayaDaftar + $biayaAdminVa;
+    @endphp
     <li>
         Transaksi ke bank Muamalat baik teller, ATM, ibanking maupun sms banking, maka transaksinya (menu yang dipilih) adalah transaksi virtual akun.
         <span class="font-bold">
-            Biaya Pendaftaran sebesar Rp. {{ number_format($peserta->masterHarga->harga_final, 0, ',', '.') }}
-            dibayarkan non-tunai (langsung ke nomor virtual akun di atas)
+            Biaya Pendaftaran Rp. {{ number_format($biayaDaftar, 0, ',', '.') }}
+            + Biaya Admin VA Rp. {{ number_format($biayaAdminVa, 0, ',', '.') }}
+            = Total Rp. {{ number_format($totalBayarVa, 0, ',', '.') }}
+            (Rp. {{ number_format($biayaDaftar, 0, ',', '.') }} belum final). Dibayarkan non-tunai ke nomor virtual akun di atas
         </span>.
     </li>
     <li>
         Transaksi melalui LINTAS BANK baik teller, ATM, ibanking maupun sms banking, maka transaksinya (menu yang dipilih) adalah transfer antar bank.
         <span class="font-bold">
-            Biaya Pendaftaran menjadi Rp. {{ number_format($peserta->masterHarga->harga_final, 0, ',', '.') }} + biaya transfer lintas bank Rp. 6.500
+            Total menjadi Rp. {{ number_format($totalBayarVa, 0, ',', '.') }}
+            + biaya transfer lintas bank Rp. 6.500
         </span>.
     </li>
 </ol>

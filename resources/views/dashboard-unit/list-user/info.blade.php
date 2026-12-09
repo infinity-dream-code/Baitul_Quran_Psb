@@ -74,7 +74,17 @@
  </div>
             <div class="payment-title">Petunjuk Pembayaran</div>
             <div class="payment-intro">
-                <strong>Biaya Pendaftaran sebesar Rp. {{ number_format($biayaPendaftaran,0,',','.') }},- dibayarkan non tunai (langsung ke nomor virtual akun diatas) dengan cara berikut ini :</strong>
+                @php
+                    $biayaAdminVa = 2000;
+                    $totalBayarVa = (int) $biayaPendaftaran + $biayaAdminVa;
+                @endphp
+                <strong>
+                    Biaya Pendaftaran sebesar Rp. {{ number_format($biayaPendaftaran,0,',','.') }},-
+                    + Biaya Admin VA Rp. {{ number_format($biayaAdminVa,0,',','.') }},-
+                    (Total yang harus dibayar: Rp. {{ number_format($totalBayarVa,0,',','.') }},-).
+                    Jumlah Rp. {{ number_format($biayaPendaftaran,0,',','.') }},- belum final — yang final adalah Rp. {{ number_format($totalBayarVa,0,',','.') }},-.
+                    Dibayarkan non tunai (langsung ke nomor virtual akun diatas) dengan cara berikut ini :
+                </strong>
             </div>
            <div class="payment-note">
     Pada dasarnya pembayaran biaya Pendaftaran dapat dilakukan dengan 2 cara:
