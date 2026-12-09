@@ -397,14 +397,15 @@ public function toggleActive($id)
 
         $status = !$harga->active;
 
-        MasterHarga::where('id_jalur', $harga->id_jalur)
-            ->where('id_prodi', $harga->id_prodi)
-            ->update(['active' => $status]);
+        // Hanya baris ini — jangan ikutkan sekolah lain hanya karena jalur+jurusan sama ("-")
+        $harga->active = $status;
+        $harga->save();
 
         Log::info('Toggle MasterHarga', [
             'id' => $id,
             'id_jalur' => $harga->id_jalur,
             'id_prodi' => $harga->id_prodi,
+            'id_fakultas' => $harga->id_fakultas ?? null,
             'new_status' => $status
         ]);
 

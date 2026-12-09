@@ -68,9 +68,6 @@
 <script>
 function toggleHargaActive(id) {
     const currentCheckbox = document.querySelector(`.toggle-harga[data-id="${id}"]`);
-    const currentRow = currentCheckbox.closest('tr');
-    const currentJalur = currentRow.getAttribute('data-jalur');
-    const currentProdi = currentRow.getAttribute('data-prodi');
     const isActive = currentCheckbox.checked;
 
     fetch(`/master-harga/toggle-active/${id}`, {
@@ -82,14 +79,7 @@ function toggleHargaActive(id) {
     })
     .then(res => res.json())
     .then(data => {
-        if (data.success) {
-            document.querySelectorAll('tr[data-jalur][data-prodi]').forEach(row => {
-                if (row.getAttribute('data-jalur') === currentJalur && row.getAttribute('data-prodi') === currentProdi) {
-                    const checkbox = row.querySelector('.toggle-harga');
-                    if (checkbox) checkbox.checked = isActive;
-                }
-            });
-        } else {
+        if (!data.success) {
             alert("Update gagal!");
             currentCheckbox.checked = !isActive;
         }

@@ -27,7 +27,7 @@
             </thead>
             <tbody>
                 @forelse($masterHarga as $index => $mh)
-                <tr class="hover:bg-gray-50 transition" data-jalur="{{ $mh->nama_jalur }}" data-prodi="{{ $mh->nama_prodi }}">
+                <tr class="hover:bg-gray-50 transition">
                     <td class="border px-3 py-2">{{ $masterHarga->firstItem() + $index }}</td>
                     <td class="border px-3 py-2 font-medium">{{ $mh->nama_jalur }}</td>
                     <td class="border px-3 py-2">Tahap {{ $mh->nama_gelombang }}</td>
@@ -71,9 +71,6 @@
 <script>
 function toggleHargaActive(id) {
     const currentCheckbox = document.querySelector(`.toggle-harga[data-id="${id}"]`);
-    const currentRow = currentCheckbox.closest('tr');
-    const currentJalur = currentRow.getAttribute('data-jalur');
-    const currentProdi = currentRow.getAttribute('data-prodi');
     const isActive = currentCheckbox.checked;
 
     fetch("{{ url('master-harga/toggle-active') }}/" + id, {
@@ -85,14 +82,7 @@ function toggleHargaActive(id) {
     })
     .then(res => res.json())
     .then(data => {
-        if (data.success) {
-            document.querySelectorAll('tr[data-jalur][data-prodi]').forEach(row => {
-                if (row.getAttribute('data-jalur') === currentJalur && row.getAttribute('data-prodi') === currentProdi) {
-                    const checkbox = row.querySelector('.toggle-harga');
-                    if (checkbox) checkbox.checked = isActive;
-                }
-            });
-        } else {
+        if (!data.success) {
             alert("Update gagal!");
             currentCheckbox.checked = !isActive;
         }
