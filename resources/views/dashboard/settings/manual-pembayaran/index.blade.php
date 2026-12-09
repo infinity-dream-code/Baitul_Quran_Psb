@@ -7,14 +7,9 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
         <div>
             <h1 class="text-xl font-semibold text-gray-800">Manual Pembayaran</h1>
-            <p class="text-sm text-gray-500 mt-1">Bayar tagihan pendaftaran / daftar ulang secara manual (cash / BMI / transfer).</p>
-            <p class="text-xs text-gray-400 mt-1">Nominal hanya bisa diubah jika tagihan boleh dicicil. Tagihan PMB biasanya harus lunas.</p>
+            <p class="text-sm text-gray-500 mt-1">Hanya untuk bayar <strong>TAGIHAN_PENDAFTARAN</strong> secara manual (cash / BMI / transfer).</p>
+            <p class="text-xs text-gray-400 mt-1">Tagihan lain (daftar ulang, dll.) tidak bisa dibayar di menu ini.</p>
         </div>
-    </div>
-
-    <div class="mb-4 px-4 py-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-sm">
-        <i class="fas fa-info-circle mr-1"></i>
-        <strong>Keterangan:</strong> Biaya admin <strong>Rp 2.000</strong>.
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
@@ -55,7 +50,7 @@
     </div>
 
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <p class="text-sm text-gray-600">Total sisa dipilih: <span id="total-pilih" class="font-semibold text-green-700">Rp 0</span></p>
+        <p class="text-sm text-gray-600">Total dipilih (tagihan + admin): <span id="total-pilih" class="font-semibold text-green-700">Rp 0</span></p>
         <div class="flex gap-2">
             <button type="button" id="btn-cari" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
                 <i class="fas fa-search mr-1"></i> Cari Tagihan
@@ -77,7 +72,6 @@
                     <th class="border px-3 py-2">Kode</th>
                     <th class="border px-3 py-2">Periode</th>
                     <th class="border px-3 py-2">Tahun</th>
-                    <th class="border px-3 py-2 text-center">Cicil</th>
                     <th class="border px-3 py-2 text-right">Tagihan</th>
                     <th class="border px-3 py-2 text-right">Sisa</th>
                     <th class="border px-3 py-2 text-right">Nominal Bayar</th>
@@ -85,16 +79,24 @@
             </thead>
             <tbody id="tbody-tagihan">
                 <tr>
-                    <td colspan="9" class="border px-3 py-6 text-center text-gray-500">Pilih peserta lalu klik Cari Tagihan</td>
+                    <td colspan="8" class="border px-3 py-6 text-center text-gray-500">Pilih peserta lalu klik Cari Tagihan</td>
                 </tr>
             </tbody>
         </table>
+    </div>
+
+    <div class="mt-3 flex justify-end">
+        <div class="px-4 py-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-sm max-w-md text-right">
+            <i class="fas fa-info-circle mr-1"></i>
+            <strong>Keterangan:</strong> ada tambahan Biaya admin <strong>Rp 2.000</strong>.
+        </div>
     </div>
 </div>
 
 <script>
 (function () {
     const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    const ADMIN_FEE = 2000;
     const cariInput = document.getElementById('cari-peserta');
     const hasilCari = document.getElementById('hasil-cari');
     const noPendaftaran = document.getElementById('no_pendaftaran');
@@ -189,7 +191,7 @@
             toast('warning', 'Peserta belum dipilih', 'Pilih peserta dari hasil pencarian terlebih dahulu');
             return;
         }
-        tbody.innerHTML = '<tr><td colspan="9" class="border px-3 py-6 text-center text-gray-500">Memuat tagihan...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="border px-3 py-6 text-center text-gray-500">Memuat tagihan...</td></tr>';
         btnBayar.disabled = true;
 
         const tahun = document.getElementById('tahun').value;
@@ -209,24 +211,18 @@
                     (data.peserta.status_regis ? ' · Daful: Lunas' : ' · Daful: Belum');
             }
             if (!tagihanCache.length) {
-                tbody.innerHTML = '<tr><td colspan="9" class="border px-3 py-6 text-center text-gray-500">Tidak ada tagihan belum lunas.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" class="border px-3 py-6 text-center text-gray-500">Tidak ada TAGIHAN_PENDAFTARAN yang belum lunas.</td></tr>';
                 updateTotal();
                 return;
             }
             tbody.innerHTML = tagihanCache.map((t, i) => {
                 const disabledPay = !t.can_pay || !t.aa ? 'disabled' : '';
-                const canCicil = !!t.can_cicil;
                 const sisa = t.sisa || t.total || 0;
-                const readonly = canCicil ? '' : 'readonly';
-                const nominalClass = canCicil
-                    ? 'nominal-bayar border rounded px-2 py-1 w-28 text-right text-sm bg-white'
-                    : 'nominal-bayar border rounded px-2 py-1 w-28 text-right text-sm bg-gray-100 text-gray-600 cursor-not-allowed';
-                const cicilBadge = canCicil
-                    ? '<span class="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded">Ya</span>'
-                    : '<span class="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded">Tidak</span>';
+                const admin = t.biaya_admin != null ? Number(t.biaya_admin) : ADMIN_FEE;
+                const nominalBayar = t.nominal_bayar != null ? Number(t.nominal_bayar) : (sisa + admin);
                 return `
                 <tr data-aa="${t.aa ?? ''}" data-nama="${t.nama_tagihan || ''}" data-kode="${t.kode_tagihan || ''}"
-                    data-sisa="${sisa}" data-can-cicil="${canCicil ? 1 : 0}" class="hover:bg-gray-50">
+                    data-sisa="${sisa}" data-admin="${admin}" class="hover:bg-gray-50">
                     <td class="border px-3 py-2 text-center">
                         <input type="checkbox" class="chk-tagihan" ${disabledPay} data-idx="${i}">
                     </td>
@@ -234,43 +230,25 @@
                     <td class="border px-3 py-2">${t.kode_tagihan || '-'}</td>
                     <td class="border px-3 py-2">${t.periode || '-'}</td>
                     <td class="border px-3 py-2">${t.tahun || '-'}</td>
-                    <td class="border px-3 py-2 text-center">${cicilBadge}</td>
                     <td class="border px-3 py-2 text-right">${formatRp(t.total)}</td>
                     <td class="border px-3 py-2 text-right">${formatRp(sisa)}</td>
                     <td class="border px-3 py-2 text-right">
-                        <input type="text" class="${nominalClass}" value="${Number(sisa).toLocaleString('id-ID')}" ${disabledPay} ${readonly}
-                               title="${canCicil ? 'Boleh diubah (bisa dicicil)' : 'Harus lunas — nominal dikunci'}">
+                        <input type="text" class="nominal-bayar border rounded px-2 py-1 w-32 text-right text-sm bg-gray-100 text-gray-700 cursor-not-allowed"
+                               value="${Number(nominalBayar).toLocaleString('id-ID')}" ${disabledPay} readonly
+                               title="Sisa tagihan + biaya admin Rp 2.000">
                     </td>
                 </tr>`;
             }).join('');
             updateTotal();
         })
         .catch(err => {
-            tbody.innerHTML = `<tr><td colspan="9" class="border px-3 py-6 text-center text-red-500">${err.message}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="8" class="border px-3 py-6 text-center text-red-500">${err.message}</td></tr>`;
             toast('error', 'Gagal', err.message);
         });
     });
 
     tbody.addEventListener('change', function (e) {
-        if (e.target.classList.contains('chk-tagihan') || e.target.classList.contains('nominal-bayar')) {
-            updateTotal();
-        }
-    });
-    tbody.addEventListener('input', function (e) {
-        if (!e.target.classList.contains('nominal-bayar')) return;
-        const tr = e.target.closest('tr');
-        const canCicil = tr && tr.dataset.canCicil === '1';
-        const sisa = parseNominal(tr && tr.dataset.sisa);
-        let nominal = parseNominal(e.target.value);
-        if (!canCicil) {
-            e.target.value = Number(sisa).toLocaleString('id-ID');
-            updateTotal();
-            return;
-        }
-        if (nominal > sisa) {
-            e.target.value = Number(sisa).toLocaleString('id-ID');
-        }
-        updateTotal();
+        if (e.target.classList.contains('chk-tagihan')) updateTotal();
     });
 
     document.getElementById('check-all').addEventListener('change', function () {
@@ -294,48 +272,37 @@
         }
 
         const tagihan = [];
-        let invalidCicil = null;
+        let totalTampil = 0;
         tbody.querySelectorAll('tr[data-aa]').forEach(tr => {
             const cb = tr.querySelector('.chk-tagihan');
             if (!cb || !cb.checked) return;
             const sisa = parseNominal(tr.dataset.sisa);
-            const canCicil = tr.dataset.canCicil === '1';
-            let nominal = parseNominal(tr.querySelector('.nominal-bayar').value);
-            if (!canCicil) {
-                nominal = sisa;
-                tr.querySelector('.nominal-bayar').value = Number(sisa).toLocaleString('id-ID');
-            }
-            if (nominal <= 0) return;
-            if (!canCicil && nominal < sisa) {
-                invalidCicil = tr.dataset.nama || 'Tagihan';
-                return;
-            }
-            if (nominal > sisa) {
-                invalidCicil = (tr.dataset.nama || 'Tagihan') + ' (melebihi sisa)';
-                return;
-            }
+            const admin = parseNominal(tr.dataset.admin) || ADMIN_FEE;
+            if (sisa <= 0) return;
+            totalTampil += sisa + admin;
             tagihan.push({
                 aa: tr.dataset.aa,
-                nominal: nominal,
+                nominal: sisa, // ke WS tanpa admin
+                nominal_tagihan: sisa,
                 nama_tagihan: tr.dataset.nama,
                 kode_tagihan: tr.dataset.kode,
             });
         });
 
-        if (invalidCicil) {
-            await toast('error', 'Tidak boleh dicicil', 'Tagihan ' + invalidCicil + ' harus dibayar lunas.');
+        if (!tagihan.length) {
+            await toast('warning', 'Belum ada tagihan', 'Pilih minimal satu TAGIHAN_PENDAFTARAN');
             return;
         }
 
-        if (!tagihan.length) {
-            await toast('warning', 'Belum ada tagihan', 'Pilih minimal satu tagihan');
-            return;
-        }
+        const totalTagihan = tagihan.reduce((a, t) => a + t.nominal, 0);
+        const totalAdmin = tagihan.length * ADMIN_FEE;
 
         const confirm = await Swal.fire({
             icon: 'question',
             title: 'Konfirmasi pembayaran',
-            html: `Proses <b>${tagihan.length}</b> tagihan?<br>Total: <b>${formatRp(tagihan.reduce((a, t) => a + t.nominal, 0))}</b>`,
+            html: `Tagihan: <b>${formatRp(totalTagihan)}</b><br>` +
+                  `Biaya admin: <b>${formatRp(totalAdmin)}</b><br>` +
+                  `Total diterima: <b>${formatRp(totalTampil)}</b>`,
             showCancelButton: true,
             confirmButtonText: 'Ya, bayar',
             cancelButtonText: 'Batal',

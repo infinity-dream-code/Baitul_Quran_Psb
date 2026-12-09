@@ -12,9 +12,26 @@ use Illuminate\Support\Facades\Validator;
 
 class ManualPembayaranController extends Controller
 {
+    /** Biaya admin yang ditambahkan di nominal bayar (tampilan teller). */
+    public const BIAYA_ADMIN = 2000;
+
     private function jwtKey(): string
     {
         return config('services.psb.jwt_key', '53c2f9aace5478a11815c65fcdb1a3dc29b60c3e102489384e3c1701f4355fa4');
+    }
+
+    /** Hanya TAGIHAN_PENDAFTARAN (bukan daftar ulang). */
+    private function isTagihanPendaftaran(?string $nama): bool
+    {
+        $upper = strtoupper(trim((string) $nama));
+        if ($upper === '') {
+            return false;
+        }
+        if (str_contains($upper, 'ULANG') || str_contains($upper, 'DAFUL')) {
+            return false;
+        }
+
+        return $upper === 'TAGIHAN_PENDAFTARAN' || str_contains($upper, 'PENDAFTARAN');
     }
 
     private function wsUrl(): ?string
@@ -115,6 +132,7 @@ class ManualPembayaranController extends Controller
                 'status_paid' => (int) $peserta->status_paid,
                 'status_regis' => (int) $peserta->status_pembayaran_registrasi,
             ],
+            'biaya_admin' => self::BIAYA_ADMIN,
             'total_sisa' => $total,
             'data' => $items,
             'debug' => $debug,
@@ -152,18 +170,28 @@ class ManualPembayaranController extends Controller
             return response()->json(['message' => 'PSB_WS_URL belum dikonfigurasi'], 500);
         }
 
+        $tagihanRows = [];
+        foreach ((array) $request->input('tagihan', []) as $row) {
+            $nama = (string) ($row['nama_tagihan'] ?? '');
+            if (!$this->isTagihanPendaftaran($nama)) {
+                return response()->json([
+                    'message' => 'Manual Pembayaran hanya untuk TAGIHAN_PENDAFTARAN. Tagihan lain tidak diizinkan.',
+                ], 422);
+            }
+            // Nominal ke WS = sisa tagihan (tanpa biaya admin)
+            $tagihanRows[] = [
+                'aa' => $row['aa'],
+                'nominal' => (int) ($row['nominal_tagihan'] ?? $row['nominal']),
+                'nama_tagihan' => $nama,
+                'kode_tagihan' => $row['kode_tagihan'] ?? null,
+            ];
+        }
+
         $payload = [
             'nomor_pendaftaran' => $no,
             'tanggal' => $request->input('tanggal'),
             'bank' => $request->input('bank'),
-            'tagihan' => array_values(array_map(function ($row) {
-                return [
-                    'aa' => $row['aa'],
-                    'nominal' => (int) $row['nominal'],
-                    'nama_tagihan' => $row['nama_tagihan'] ?? null,
-                    'kode_tagihan' => $row['kode_tagihan'] ?? null,
-                ];
-            }, $request->input('tagihan'))),
+            'tagihan' => array_values($tagihanRows),
             'user' => optional(auth()->user())->username ?? optional(auth()->user())->name ?? 'admin-pmb',
         ];
 
@@ -345,6 +373,13 @@ class ManualPembayaranController extends Controller
             }
 
             $nama = $row['NamaTagihan'] ?? $row['nama_tagihan'] ?? $row['BILLNM'] ?? '-';
+
+            // Manual Pembayaran PMB: hanya TAGIHAN_PENDAFTARAN
+            if (!$this->isTagihanPendaftaran($nama)) {
+                $debug['skipped'][] = ['index' => $idx, 'nama' => $nama, 'reason' => 'bukan_tagihan_pendaftaran'];
+                continue;
+            }
+
             $hasAmount = isset($row['TotalTagihan']) || isset($row['BILLAM']) || isset($row['SisaTagihan'])
                 || isset($row['PAYMENTLEFT']) || isset($row['nominal']);
             $billAm = (int) ($row['TotalTagihan'] ?? $row['BILLAM'] ?? $row['nominal'] ?? 0);
@@ -394,7 +429,9 @@ class ManualPembayaranController extends Controller
                 'total' => $billAm,
                 'terbayar' => $billPaid,
                 'sisa' => $displaySisa,
-                'can_cicil' => $canCicil,
+                'biaya_admin' => self::BIAYA_ADMIN,
+                'nominal_bayar' => $displaySisa + self::BIAYA_ADMIN,
+                'can_cicil' => false, // TAGIHAN_PENDAFTARAN selalu lunas
                 'can_pay' => $aa !== null && $aa !== '' && $displaySisa > 0,
             ];
         }
