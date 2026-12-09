@@ -8,8 +8,13 @@
         <div>
             <h1 class="text-xl font-semibold text-gray-800">Manual Pembayaran</h1>
             <p class="text-sm text-gray-500 mt-1">Bayar tagihan pendaftaran / daftar ulang secara manual (cash / BMI / transfer).</p>
-            <p class="text-xs text-gray-400 mt-1">Nominal hanya bisa diubah jika tagihan boleh dicicil (<code>isINSTALLABLE=1</code>). Tagihan PMB biasanya harus lunas.</p>
+            <p class="text-xs text-gray-400 mt-1">Nominal hanya bisa diubah jika tagihan boleh dicicil. Tagihan PMB biasanya harus lunas.</p>
         </div>
+    </div>
+
+    <div class="mb-4 px-4 py-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-sm">
+        <i class="fas fa-info-circle mr-1"></i>
+        <strong>Keterangan:</strong> Biaya admin <strong>Rp 2.000</strong>.
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
