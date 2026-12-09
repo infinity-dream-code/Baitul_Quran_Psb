@@ -79,11 +79,10 @@
                     $totalBayarVa = (int) $biayaPendaftaran + $biayaAdminVa;
                 @endphp
                 <strong>
-                    Biaya Pendaftaran sebesar Rp. {{ number_format($biayaPendaftaran,0,',','.') }},-
-                    + Biaya Admin VA Rp. {{ number_format($biayaAdminVa,0,',','.') }},-
-                    (Total yang harus dibayar: Rp. {{ number_format($totalBayarVa,0,',','.') }},-).
-                    Jumlah Rp. {{ number_format($biayaPendaftaran,0,',','.') }},- belum final — yang final adalah Rp. {{ number_format($totalBayarVa,0,',','.') }},-.
-                    Dibayarkan non tunai (langsung ke nomor virtual akun diatas) dengan cara berikut ini :
+                    Total yang dibayar = Biaya Pendaftaran Rp. {{ number_format($biayaPendaftaran,0,',','.') }}
+                    + Biaya Admin VA Rp. {{ number_format($biayaAdminVa,0,',','.') }}
+                    = Rp. {{ number_format($totalBayarVa,0,',','.') }}.
+                    Dibayar non-tunai ke nomor virtual akun di atas dengan cara berikut:
                 </strong>
             </div>
             <div class="payment-note">

@@ -407,7 +407,7 @@
                                     <span class="text-pmb-green-600 font-bold text-lg flex-shrink-0">4.</span>
                                     <div class="text-gray-700 text-lg leading-relaxed">
     Transaksi ke bank Muamalat baik teller, ATM, e-banking maupun sms banking, maka transaksinya (menu yang dipilih) adalah transaksi virtual akun.
-    <span class="font-bold text-red-600">Biaya Pendaftaran sebesar Rp. xxx + Biaya Admin VA Rp. 2.000 (Total yang dibayar Rp. xxx + 2.000). Jumlah biaya pendaftaran saja belum final — yang final adalah setelah ditambah biaya admin VA Rp. 2.000. Dibayarkan non-tunai langsung ke nomor virtual akun.</span>
+    <span class="font-bold text-red-600">Total yang dibayar = Biaya Pendaftaran Rp. xxx + Biaya Admin VA Rp. 2.000. Contoh: Rp. 400.000 + Rp. 2.000 = Rp. 402.000. Dibayar non-tunai ke nomor virtual akun.</span>
 </div>
 
                                 </div>
@@ -416,7 +416,7 @@
                                     <span class="text-pmb-green-600 font-bold text-lg flex-shrink-0">5.</span>
                                    <div class="text-gray-700 text-lg leading-relaxed">
     Transaksi melalui LINTAS BANK baik teller, ATM, e-banking maupun sms banking, maka transaksinya (menu yang dipilih) adalah transfer antar bank.
-    <span class="font-bold text-red-600">Biaya Pendaftaran Rp. xxx + Biaya Admin VA Rp. 2.000 + biaya transfer antar bank (umumnya Rp. 6.500, atau Rp. 2.500 jika menggunakan BI Fast — mengikuti ketentuan bank pengirim).</span>
+    <span class="font-bold text-red-600">Total yang dibayar = Biaya Pendaftaran Rp. xxx + Biaya Admin VA Rp. 2.000 + biaya transfer antar bank. Biaya transfer biasanya Rp. 6.500 atau Rp. 2.500 (BI Fast), sesuai bank pengirim.</span>
 </div>
 
                                 </div>
@@ -430,18 +430,16 @@
     <p class="pb-3 fw-bold fs-5">Petunjuk Pembayaran</p>
 
     <div class="mb-4 p-3 rounded border border-amber-200 bg-amber-50 text-amber-900 text-sm leading-relaxed">
-        <strong>Keterangan biaya:</strong>
-        Biaya Pendaftaran (mis. Rp. xxx) <strong>belum final</strong>.
-        Ada tambahan <strong>Biaya Admin VA Rp. 2.000</strong>, sehingga total yang harus dibayar =
-        <strong>Biaya Pendaftaran + Rp. 2.000</strong>
-        (contoh: Rp. 400.000 + Rp. 2.000 = <strong>Rp. 402.000</strong>).
-        Untuk transfer antar bank, biasanya ada biaya tambahan Rp. 6.500, atau Rp. 2.500 jika BI Fast (mengikuti bank pengirim).
+        <strong>Catatan:</strong>
+        Total bayar = Biaya Pendaftaran + Biaya Admin VA Rp. 2.000.
+        Contoh: Rp. 400.000 + Rp. 2.000 = <strong>Rp. 402.000</strong>.
+        Jika transfer dari bank lain, biasanya ada biaya transfer Rp. 6.500 atau Rp. 2.500 (BI Fast), sesuai bank pengirim.
     </div>
 
     <p class="pb-2 fw-bold fs-6 mt-3">Pembayaran melalui Payment Point / Teller Bank Muamalat:</p>
     <ol class="ps-3">
         <li class="mb-2">Tunjukkan Nomor Pendaftaran / Virtual Akun (VA) Anda ke teller</li>
-        <li class="mb-2">Isi form pembayaran (jumlah nominal = biaya pendaftaran + biaya admin VA Rp. 2.000, sesuai informasi dari sistem PMB Online)</li>
+        <li class="mb-2">Isi form pembayaran sesuai total bayar di sistem PMB Online (sudah termasuk Biaya Admin VA Rp. 2.000)</li>
         <li class="mb-2">Simpan bukti struk sebagai bukti pembayaran yang sah</li>
     </ol>
 
@@ -452,7 +450,7 @@
         <li class="mb-2">Masukkan "Nomor Pendaftaran / Virtual Akun (VA)" contoh: {{ config('client.va_prefix') }}1234567890</li>
         <li class="mb-2">Periksa Informasi pembayaran pastikan VA sudah sesuai dengan informasi (cek info nama dan nama tagihan)</li>
         <li class="mb-2">Tekan "YA" jika setuju dengan informasi pembayaran.</li>
-        <li class="mb-2">Masukkan nominal pembayaran sesuai total bayar (biaya pendaftaran + biaya admin VA Rp. 2.000).</li>
+        <li class="mb-2">Masukkan nominal sesuai total bayar (sudah termasuk Biaya Admin VA Rp. 2.000).</li>
         <li class="mb-2">Kemudian tekan "Benar".</li>
         <li class="mb-2">Konfirmasi transaksi sukses.</li>
         <li class="mb-2">Simpan struk ATM sebagai bukti pembayaran yang sah.</li>
@@ -464,7 +462,7 @@
         <li class="mb-2">Pilih menu "Transaksi Lainnya " lalu pilih "TRANSFER"</li>
         <li class="mb-2">Pilih Menu "KE REK BANK LAIN / ANTAR BANK ONLINE"</li>
         <li class="mb-2">Masukkan Kode Bank Muamalat (147) dilanjut dengan 16 digit nomor Virtual Account (VA) contoh: {{ config('client.va_prefix') }}1234567890</li>
-        <li class="mb-2">Masukkan nominal pembayaran sesuai total bayar (biaya pendaftaran + biaya admin VA Rp. 2.000). Biaya transfer antar bank biasanya Rp. 6.500 atau Rp. 2.500 (BI Fast).</li>
+        <li class="mb-2">Masukkan nominal sesuai total bayar (sudah termasuk Biaya Admin VA Rp. 2.000). Biaya transfer biasanya Rp. 6.500 atau Rp. 2.500 (BI Fast).</li>
         <li class="mb-2">Periksa Informasi pembayaran pastikan VA sudah sesuai dengan informasi (cek info nama dan nama tagihan)</li>
         <li class="mb-2">Jika data sudah benar maka lakukan konfirmasi pada data transfer.</li>
         <li class="mb-2">Simpan struk ATM sebagai bukti pembayaran.</li>
@@ -477,7 +475,7 @@
         <li class="mb-2">Pilih menu "VIRTUAL ACCOUNT".</li>
         <li class="mb-2">Masukkan nomor "Virtual Account" contoh: {{ config('client.va_prefix') }}1234567890.</li>
         <li class="mb-2">Periksa Informasi pembayaran pastikan VA sudah sesuai dengan informasi (cek info nama dan nama tagihan).</li>
-        <li class="mb-2">Masukkan nominal pembayaran sesuai total bayar (biaya pendaftaran + biaya admin VA Rp. 2.000).</li>
+        <li class="mb-2">Masukkan nominal sesuai total bayar (sudah termasuk Biaya Admin VA Rp. 2.000).</li>
         <li class="mb-2">Masukkan TIN mobile banking anda.</li>
         <li class="mb-2">Simpan bukti transaksi sebagai bukti pembayaran.</li>
     </ol>
@@ -489,7 +487,7 @@
         <li class="mb-2">Pilih Menu "Ke Rek Bank Lain / Realtime Transfer"</li>
         <li class="mb-2">Pilih “Seluruh Channel Bank” sebagai rekening tujuan</li>
         <li class="mb-2">Masukkan Nomor Pendaftaran / Virtual Account. contoh: {{ config('client.va_prefix') }}1234567890</li>
-        <li class="mb-2">Masukkan jumlah sesuai total bayar (biaya pendaftaran + biaya admin VA Rp. 2.000). Biaya transfer antar bank biasanya Rp. 6.500 atau Rp. 2.500 (BI Fast).</li>
+        <li class="mb-2">Masukkan nominal sesuai total bayar (sudah termasuk Biaya Admin VA Rp. 2.000). Biaya transfer biasanya Rp. 6.500 atau Rp. 2.500 (BI Fast).</li>
         <li class="mb-2">Simpan bukti struk sebagai bukti pembayaran yang sah.</li>
     </ol>
   </div>

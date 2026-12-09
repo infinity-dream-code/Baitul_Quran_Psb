@@ -99,18 +99,18 @@
     <li>
         Transaksi ke bank Muamalat baik teller, ATM, ibanking maupun sms banking, maka transaksinya (menu yang dipilih) adalah transaksi virtual akun.
         <span class="font-bold">
-            Biaya Pendaftaran Rp. {{ number_format($biayaDaftar, 0, ',', '.') }}
+            Total yang dibayar = Biaya Pendaftaran Rp. {{ number_format($biayaDaftar, 0, ',', '.') }}
             + Biaya Admin VA Rp. {{ number_format($biayaAdminVa, 0, ',', '.') }}
-            = Total Rp. {{ number_format($totalBayarVa, 0, ',', '.') }}
-            (Rp. {{ number_format($biayaDaftar, 0, ',', '.') }} belum final). Dibayarkan non-tunai ke nomor virtual akun di atas
-        </span>.
+            = Rp. {{ number_format($totalBayarVa, 0, ',', '.') }}.
+            Dibayar non-tunai ke nomor virtual akun di atas.
+        </span>
     </li>
     <li>
         Transaksi melalui LINTAS BANK baik teller, ATM, ibanking maupun sms banking, maka transaksinya (menu yang dipilih) adalah transfer antar bank.
         <span class="font-bold">
-            Total menjadi Rp. {{ number_format($totalBayarVa, 0, ',', '.') }}
-            + biaya transfer lintas bank Rp. 6.500
-        </span>.
+            Total yang dibayar = Rp. {{ number_format($totalBayarVa, 0, ',', '.') }}
+            + biaya transfer antar bank. Biaya transfer biasanya Rp. 6.500 atau Rp. 2.500 (BI Fast), sesuai bank pengirim.
+        </span>
     </li>
 </ol>
 
