@@ -538,6 +538,7 @@ public function userlist(Request $request)
     }
 
     $namaDouble = $this->namaPesertaDouble($idGelombang);
+    $noLamaDouble = $this->noPendaftaranLamaDouble($namaDouble, $idGelombang);
     if ($request->boolean('double')) {
         $query->whereIn('nama_peserta', $namaDouble);
     }
@@ -550,8 +551,38 @@ public function userlist(Request $request)
         'tahunAkademikList',
         'gelombangList',
         'idGelombang',
-        'namaDouble'
+        'namaDouble',
+        'noLamaDouble'
     ));
+}
+
+private function noPendaftaranLamaDouble(array $namaDouble, $idGelombang = null): array
+{
+    if ($namaDouble === []) {
+        return [];
+    }
+
+    $q = DataPeserta::query()
+        ->select('nama_peserta', 'no_pendaftaran')
+        ->whereIn('nama_peserta', $namaDouble);
+
+    if ($idGelombang) {
+        $q->where('id_gelombang', $idGelombang);
+    }
+
+    $lama = [];
+    foreach ($q->get() as $row) {
+        $nama = (string) $row->nama_peserta;
+        $no = (string) $row->no_pendaftaran;
+        if ($no === '') {
+            continue;
+        }
+        if (!isset($lama[$nama]) || strcmp($no, $lama[$nama]) < 0) {
+            $lama[$nama] = $no;
+        }
+    }
+
+    return $lama;
 }
 
 private function namaPesertaDouble($idGelombang = null): array

@@ -985,14 +985,25 @@ function manualBayar(): void
     }
 }
 
+/**
+ * Hapus peserta double yang belum bayar.
+ * Dipanggil admin PMB. Jika sudah ada pembayaran atau transaksi, ditolak.
+ */
 function deletePeserta(): void
 {
     try {
         $input = file_get_contents("php://input");
         $arrToken = json_decode($input, true);
-        $token = $arrToken["token"];
+        $token = $arrToken["token"] ?? null;
+        if (!$token) {
+            http_response_code(422);
+            header('Content-Type: application/json');
+            echo json_encode(["status" => 422, "message" => "Token tidak ditemukan"]);
+            exit;
+        }
+
         $jwt = new JWT();
-        $key = $_ENV['JWT_KEY'];
+        $key = $_ENV['JWT_KEY'] ?? '';
         $decodeJwt = $jwt->decode($token, new Key($key, 'HS256'));
         $arrayJwt = json_decode(json_encode($decodeJwt), true);
 
@@ -1018,7 +1029,7 @@ function deletePeserta(): void
 
         $no = trim((string) $arrayJwt['nomor_pendaftaran']);
         $siswa = $pdo->prepare("
-            SELECT * FROM scctcust
+            SELECT CUSTID, NUM2ND, NOCUST, NMCUST FROM scctcust
             WHERE NUM2ND = :nodaft OR NOCUST = :nodaft
             LIMIT 1
         ");
@@ -1082,6 +1093,8 @@ function deletePeserta(): void
             "status" => 200,
             "message" => "Data peserta dan tagihan berhasil dihapus",
             "deleted" => true,
+            "nama" => $cust['NMCUST'] ?? null,
+            "nomor_pendaftaran" => $no,
         ]);
         exit;
     } catch (\Throwable $th) {

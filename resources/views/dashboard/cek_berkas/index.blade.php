@@ -11,7 +11,7 @@
         <div class="mb-4 px-4 py-3 rounded bg-red-100 text-red-800">{{ session('error') }}</div>
     @endif
 
-    <p class="mb-3 text-sm text-gray-600">Nama yang muncul lebih dari sekali ditandai Double. Data yang belum dibayar bisa dihapus. Data yang sudah lunas tidak bisa dihapus.</p>
+    <p class="mb-3 text-sm text-gray-600">Kalau nama double: nomor lebih kecil adalah data lama, nomor lebih besar adalah data baru. Hapus data baru yang belum bayar. Data yang sudah bayar jangan dihapus, walaupun itu data lama.</p>
 
     <form method="GET" action="{{ url()->current() }}" class="mb-4 flex flex-wrap gap-2 items-center">
         <select name="tahun_akademik" class="px-3 py-2 border rounded-lg" onchange="this.form.submit()">
@@ -65,13 +65,17 @@
             </thead>
             <tbody>
                 @forelse($pesertaList as $i => $peserta)
-                    @php $isDouble = in_array($peserta->nama_peserta, $namaDouble ?? [], true); @endphp
+                    @php
+                        $isDouble = in_array($peserta->nama_peserta, $namaDouble ?? [], true);
+                        $isLama = $isDouble && (($noLamaDouble[$peserta->nama_peserta] ?? null) === (string) $peserta->no_pendaftaran);
+                    @endphp
                     <tr class="{{ $isDouble ? 'bg-red-50' : 'hover:bg-gray-50' }}">
                         <td class="border px-3 py-2">{{ $pesertaList->firstItem() + $i }}</td>
                         <td class="border px-3 py-2">
                             {{ $peserta->nama_peserta }}
                             @if($isDouble)
                                 <span class="ml-1 inline-block px-2 py-0.5 text-xs rounded bg-red-600 text-white">Double</span>
+                                <span class="ml-1 inline-block px-2 py-0.5 text-xs rounded {{ $isLama ? 'bg-gray-700' : 'bg-amber-500' }} text-white">{{ $isLama ? 'Lama' : 'Baru' }}</span>
                             @endif
                         </td>
                         <td class="border px-3 py-2">{{ $peserta->no_pendaftaran ?? '-' }}</td>
@@ -232,7 +236,7 @@ document.querySelectorAll('.hapus-peserta-form').forEach(function(form) {
             ? (await Swal.fire({
                 icon: 'warning',
                 title: 'Hapus data peserta?',
-                text: nama + ' (' + no + ') akan dihapus. Data yang sudah dibayar tidak bisa dihapus.',
+                text: nama + ' (' + no + ') akan dihapus. Untuk nama double, hapus data baru yang belum bayar. Data lama yang sudah bayar jangan dihapus.',
                 showCancelButton: true,
                 confirmButtonText: 'Ya, hapus',
                 cancelButtonText: 'Batal',
