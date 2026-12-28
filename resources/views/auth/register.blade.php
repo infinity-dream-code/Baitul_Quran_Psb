@@ -357,7 +357,7 @@
                             </div>
 
                             <div class="text-center mt-8">
-                                <button type="submit" class="btn-primary">
+                                <button type="submit" id="btn-daftar" class="btn-primary">
                                     <span class="flex items-center justify-center">
                                         <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
@@ -586,6 +586,11 @@ document.addEventListener('DOMContentLoaded', async function () {
                     }
                 }
             });
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-60', 'cursor-not-allowed');
+            }
             showNotification('Form sedang diproses...', 'success');
         });
     }

@@ -28,6 +28,7 @@ use App\Http\Controllers\ImagesliderController;
 use App\Http\Controllers\InformasiController;
 use App\Http\Controllers\BrosurController;
 use App\Http\Controllers\ManualPembayaranController;
+use App\Http\Controllers\PesertaHapusController;
 
 /*
 |--------------------------------------------------------------------------
@@ -308,6 +309,9 @@ Route::get('/api/get-prodi-by-fakultas/{id}', [UserController::class, 'getProdiB
 
 Route::get('PmbMstPendaftarans/list-user', [UserController::class, 'userlist'])
     ->name('users.list');
+
+Route::delete('PmbMstPendaftarans/peserta/{id}', [PesertaHapusController::class, 'destroy'])
+    ->name('peserta.hapus');
 
 
     Route::get('PmbMstPendaftarans/peserta/edit/{id}', [UserController::class, 'editpeserta'])->name('peserta.edit');

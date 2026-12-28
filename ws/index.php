@@ -985,6 +985,121 @@ function manualBayar(): void
     }
 }
 
+function deletePeserta(): void
+{
+    try {
+        $input = file_get_contents("php://input");
+        $arrToken = json_decode($input, true);
+        $token = $arrToken["token"];
+        $jwt = new JWT();
+        $key = $_ENV['JWT_KEY'];
+        $decodeJwt = $jwt->decode($token, new Key($key, 'HS256'));
+        $arrayJwt = json_decode(json_encode($decodeJwt), true);
+
+        $dbData['host'] = $_ENV['DB_HOST'] ?? '127.0.0.1';
+        $dbData['user'] = $_ENV['DB_USERNAME'] ?? 'root';
+        $dbData['pass'] = $_ENV['DB_PASSWORD'] ?? '';
+        $dbData['port'] = $_ENV['DB_PORT'] ?? '';
+        $dbData['name'] = $_ENV['DB_DATABASE'] ?? 'test';
+
+        $conn = new conn();
+        $pdo = $conn->DBConnect($dbData);
+
+        $rules = [
+            'nomor_pendaftaran' => 'required',
+        ];
+        $validator = Validator::make($arrayJwt, $rules);
+        if ($validator->fails()) {
+            http_response_code(422);
+            header('Content-Type: application/json');
+            echo json_encode(["status" => 422, "message" => $validator->firstError()]);
+            exit;
+        }
+
+        $no = trim((string) $arrayJwt['nomor_pendaftaran']);
+        $siswa = $pdo->prepare("
+            SELECT * FROM scctcust
+            WHERE NUM2ND = :nodaft OR NOCUST = :nodaft
+            LIMIT 1
+        ");
+        $siswa->execute([':nodaft' => $no]);
+        $cust = $siswa->fetch(PDO::FETCH_ASSOC);
+
+        if (!$cust) {
+            http_response_code(200);
+            header('Content-Type: application/json');
+            echo json_encode([
+                "status" => 200,
+                "message" => "Data tagihan tidak ditemukan, tidak perlu dihapus",
+                "deleted" => false,
+            ]);
+            exit;
+        }
+
+        $custId = $cust['CUSTID'];
+
+        $paidBill = $pdo->prepare("
+            SELECT AA FROM scctbill
+            WHERE CUSTID = :custid
+              AND (COALESCE(PAIDST, 0) = 1 OR COALESCE(BILLPAID, 0) > 0)
+            LIMIT 1
+        ");
+        $paidBill->execute([':custid' => $custId]);
+        if ($paidBill->fetch(PDO::FETCH_ASSOC)) {
+            http_response_code(422);
+            header('Content-Type: application/json');
+            echo json_encode([
+                "status" => 422,
+                "message" => "Peserta sudah ada pembayaran. Data tidak bisa dihapus.",
+            ]);
+            exit;
+        }
+
+        $paidTran = $pdo->prepare("SELECT CUSTID FROM sccttran WHERE CUSTID = :custid LIMIT 1");
+        $paidTran->execute([':custid' => $custId]);
+        if ($paidTran->fetch(PDO::FETCH_ASSOC)) {
+            http_response_code(422);
+            header('Content-Type: application/json');
+            echo json_encode([
+                "status" => 422,
+                "message" => "Peserta sudah ada transaksi pembayaran. Data tidak bisa dihapus.",
+            ]);
+            exit;
+        }
+
+        $pdo->beginTransaction();
+        $delDetail = $pdo->prepare("DELETE FROM scctbill_detail WHERE CUSTID = :custid");
+        $delDetail->execute([':custid' => $custId]);
+        $delBill = $pdo->prepare("DELETE FROM scctbill WHERE CUSTID = :custid");
+        $delBill->execute([':custid' => $custId]);
+        $delCust = $pdo->prepare("DELETE FROM scctcust WHERE CUSTID = :custid");
+        $delCust->execute([':custid' => $custId]);
+        $pdo->commit();
+
+        http_response_code(200);
+        header('Content-Type: application/json');
+        echo json_encode([
+            "status" => 200,
+            "message" => "Data peserta dan tagihan berhasil dihapus",
+            "deleted" => true,
+        ]);
+        exit;
+    } catch (\Throwable $th) {
+        if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log(
+            "[" . date('Y-m-d H:i:s') . "] deletePeserta: " . $th->getMessage() . " in " . $th->getFile() . ":" . $th->getLine() . "\n",
+            3,
+            __DIR__ . "/error.log"
+        );
+        http_response_code(422);
+        header('Content-Type: application/json');
+        echo json_encode(["status" => 422, "message" => "Gagal menghapus data peserta"]);
+        exit;
+    }
+}
+
 switch ($metode) {
     case 'CreateTagihan':
         if (!$token) {
@@ -1039,6 +1154,15 @@ switch ($metode) {
             exit;
         }
         manualBayar();
+        break;
+    case 'DeletePeserta':
+        if (!$token) {
+            http_response_code(422);
+            header('Content-Type: application/json');
+            echo json_encode(["status" => 422, "message" => 'Token tidak ditemukan']);
+            exit;
+        }
+        deletePeserta();
         break;
     case 'getUAkun':
         getUAkun();

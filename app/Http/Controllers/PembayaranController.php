@@ -58,12 +58,26 @@ public function cekBerkas(Request $request)
         });
     }
 
+    $namaDouble = DataPeserta::query()
+        ->select('nama_peserta')
+        ->whereNotNull('nama_peserta')
+        ->where('nama_peserta', '!=', '')
+        ->when($idGelombang, fn ($q) => $q->where('id_gelombang', $idGelombang))
+        ->groupBy('nama_peserta')
+        ->havingRaw('COUNT(*) > 1')
+        ->pluck('nama_peserta')
+        ->all();
+
+    if ($request->boolean('double')) {
+        $query->whereIn('nama_peserta', $namaDouble);
+    }
+
     $fieldWajib = ['no_hp', 'nik', 'no_kk', 'kewarganegaraan'];
     $uploadWajib = ['foto'];
 
     $pesertaList = $query->orderBy('created_at', 'desc')->paginate(10);
     
-    $pesertaList->appends($request->only(['tahun_akademik', 'gelombang_id', 'search']));
+    $pesertaList->appends($request->only(['tahun_akademik', 'gelombang_id', 'search', 'double']));
 
     $pesertaList->getCollection()->transform(function ($peserta) use ($fieldWajib, $uploadWajib) {
         $lengkap = true;
@@ -92,7 +106,8 @@ public function cekBerkas(Request $request)
         'uploadWajib',
         'gelombangList',
         'tahunAkademikList',
-        'idGelombang'
+        'idGelombang',
+        'namaDouble'
     ));
 }
 

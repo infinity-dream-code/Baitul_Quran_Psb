@@ -4,7 +4,16 @@
 <div class="bg-white p-6 shadow rounded-lg">
     <h1 class="text-xl font-semibold mb-4">Data Pendaftar</h1>
 
-    <form method="GET" action="{{ url()->current() }}" class="mb-4 flex flex-wrap gap-2">
+    @if(session('success'))
+        <div class="mb-4 px-4 py-3 rounded bg-green-100 text-green-800">{{ session('success') }}</div>
+    @endif
+    @if(session('error'))
+        <div class="mb-4 px-4 py-3 rounded bg-red-100 text-red-800">{{ session('error') }}</div>
+    @endif
+
+    <p class="mb-3 text-sm text-gray-600">Nama yang muncul lebih dari sekali ditandai Double. Data yang belum dibayar bisa dihapus. Data yang sudah lunas tidak bisa dihapus.</p>
+
+    <form method="GET" action="{{ url()->current() }}" class="mb-4 flex flex-wrap gap-2 items-center">
         <select name="tahun_akademik" class="px-3 py-2 border rounded-lg" onchange="this.form.submit()">
             <option value="">--Pilih Tahun Akademik--</option>
             @foreach($tahunAkademikList as $th)
@@ -27,6 +36,11 @@
         <input type="text" name="search" value="{{ request('search') }}" 
             class="w-64 px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
             placeholder="Cari nama, VA, jurusan, sekolah...">
+
+        <label class="inline-flex items-center gap-2 px-3 py-2 border rounded-lg text-sm">
+            <input type="checkbox" name="double" value="1" {{ request('double') ? 'checked' : '' }} onchange="this.form.submit()">
+            Hanya nama double
+        </label>
 
         <button type="submit" 
             class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Cari</button>
@@ -51,9 +65,15 @@
             </thead>
             <tbody>
                 @forelse($pesertaList as $i => $peserta)
-                    <tr class="hover:bg-gray-50">
+                    @php $isDouble = in_array($peserta->nama_peserta, $namaDouble ?? [], true); @endphp
+                    <tr class="{{ $isDouble ? 'bg-red-50' : 'hover:bg-gray-50' }}">
                         <td class="border px-3 py-2">{{ $pesertaList->firstItem() + $i }}</td>
-                        <td class="border px-3 py-2">{{ $peserta->nama_peserta }}</td>
+                        <td class="border px-3 py-2">
+                            {{ $peserta->nama_peserta }}
+                            @if($isDouble)
+                                <span class="ml-1 inline-block px-2 py-0.5 text-xs rounded bg-red-600 text-white">Double</span>
+                            @endif
+                        </td>
                         <td class="border px-3 py-2">{{ $peserta->no_pendaftaran ?? '-' }}</td>
                         <td class="border px-3 py-2">{{ $peserta->fakultas ?? '-' }}</td>
                         <td class="border px-3 py-2">{{ $peserta->prodi ?? '-' }}</td>
@@ -123,10 +143,20 @@
                             @endif
                         </td>
                         <td class="border px-3 py-2">
+                            <div class="flex flex-wrap gap-1">
                             <button onclick="openModal({{ $peserta->id }})"
                                 class="px-3 py-1 bg-green-500 text-white rounded hover:bg-green-600">
                                 Lihat
                             </button>
+                            @if((int) $peserta->status_paid !== 1 && (int) $peserta->status_pembayaran_registrasi !== 1)
+                            <form method="POST" action="{{ route('peserta.hapus', $peserta->id) }}" class="hapus-peserta-form inline"
+                                  data-nama="{{ $peserta->nama_peserta }}" data-no="{{ $peserta->no_pendaftaran }}">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="px-3 py-1 bg-red-600 text-white rounded text-xs">Hapus</button>
+                            </form>
+                            @endif
+                            </div>
                         </td>
                     </tr>
                 @empty
@@ -192,6 +222,27 @@ window.openModal = async function(id) {
 window.closeModal = function() {
     document.getElementById('detailModal').classList.add('hidden');
 }
+
+document.querySelectorAll('.hapus-peserta-form').forEach(function(form) {
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const nama = form.dataset.nama || '';
+        const no = form.dataset.no || '';
+        const ok = window.Swal
+            ? (await Swal.fire({
+                icon: 'warning',
+                title: 'Hapus data peserta?',
+                text: nama + ' (' + no + ') akan dihapus. Data yang sudah dibayar tidak bisa dihapus.',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, hapus',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#dc2626'
+            })).isConfirmed
+            : confirm('Hapus data ' + nama + ' (' + no + ')?');
+        if (ok) form.submit();
+    });
+});
 </script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.22.0/dist/sweetalert2.all.min.js"></script>
 
 @endsection

@@ -537,6 +537,11 @@ public function userlist(Request $request)
         $query->where('id_gelombang', $idGelombang);
     }
 
+    $namaDouble = $this->namaPesertaDouble($idGelombang);
+    if ($request->boolean('double')) {
+        $query->whereIn('nama_peserta', $namaDouble);
+    }
+
     // Tampilkan semua pendaftar (lunas & belum). Status bayar tetap terlihat di kolom tabel.
     $peserta = $query->orderBy('created_at', 'desc')->paginate(10)->withQueryString();
 
@@ -544,8 +549,26 @@ public function userlist(Request $request)
         'peserta',
         'tahunAkademikList',
         'gelombangList',
-        'idGelombang'
+        'idGelombang',
+        'namaDouble'
     ));
+}
+
+private function namaPesertaDouble($idGelombang = null): array
+{
+    $q = DataPeserta::query()
+        ->select('nama_peserta')
+        ->whereNotNull('nama_peserta')
+        ->where('nama_peserta', '!=', '');
+
+    if ($idGelombang) {
+        $q->where('id_gelombang', $idGelombang);
+    }
+
+    return $q->groupBy('nama_peserta')
+        ->havingRaw('COUNT(*) > 1')
+        ->pluck('nama_peserta')
+        ->all();
 }
 
 public function userlist1(Request $request)
